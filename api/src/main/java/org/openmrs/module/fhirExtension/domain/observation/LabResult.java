@@ -24,6 +24,8 @@ public class LabResult {
 	
 	private String labReportNotes;
 	
+	private Boolean referredOut;
+	
 	private Map<Concept, Object> labResultValues;
 	
 	private Map<Concept, Obs.Interpretation> interpretationOfLabResultValue;
@@ -65,6 +67,8 @@ public class LabResult {
 		
 		private String labReportFileName;
 		
+		private Boolean referredOut;
+		
 		public LabResultBuilder labReportUrl(Optional<Obs> obs) {
 			obs.ifPresent(labReportUrlObs -> this.labReportUrl = labReportUrlObs.getValueText());
 			return this;
@@ -92,6 +96,16 @@ public class LabResult {
 		
 		public LabResultBuilder labReportFileName(String labReportFileName) {
 			this.labReportFileName = labReportFileName;
+			return this;
+		}
+		
+		public LabResultBuilder referredOut(Optional<Obs> obs) {
+			obs.ifPresent(referredOutObs -> this.referredOut = referredOutObs.getValueBoolean());
+			return this;
+		}
+		
+		public LabResultBuilder referredOut(Boolean referredOut) {
+			this.referredOut = referredOut;
 			return this;
 		}
 		

@@ -1,7 +1,9 @@
 package org.openmrs.module.fhirExtension.translators;
 
 import org.hl7.fhir.r4.model.Attachment;
+import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Reference;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -23,6 +25,8 @@ import org.openmrs.module.fhirExtension.domain.observation.LabResult;
 import org.openmrs.module.fhirExtension.translators.impl.DiagnosticReportObsLabResultTranslatorImpl;
 import org.openmrs.module.fhirExtension.translators.impl.ObsBasedDiagnosticReportTranslatorImpl;
 
+import static org.openmrs.module.fhirExtension.translators.impl.ObsBasedDiagnosticReportTranslatorImpl.REFERRED_OUT_EXTENSION_URL;
+
 import java.util.Date;
 import java.util.HashSet;
 import java.util.function.BiFunction;
@@ -33,6 +37,7 @@ import static java.util.stream.Collectors.toSet;
 import static java.util.stream.Stream.of;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Matchers.any;
@@ -247,6 +252,45 @@ public class ObsBasedDiagnosticReportTranslatorTest {
 		
 		assertEquals(1, result.getPerformers().size());
 		assertEquals(provider.getUuid(), result.getPerformers().iterator().next().getUuid());
+	}
+	
+	@Test
+	public void givenFhirDiagnosticReport_WhenReferredOutObsIsPresent_ShouldAddReferredOutExtensionInFhirType() {
+		FhirDiagnosticReport fhirDiagnosticReport = new FhirDiagnosticReport();
+		Obs obs = new Obs();
+		fhirDiagnosticReport.setResults(of(obs).collect(toSet()));
+		DiagnosticReport diagnosticReport = new DiagnosticReport();
+		when(diagnosticReportTranslator.toFhirResource(fhirDiagnosticReport)).thenReturn(diagnosticReport);
+		LabResult labResult = LabResult.builder().labReportUrl(REPORT_URL).referredOut(Boolean.TRUE).build();
+		when(diagnosticReportObsLabResultTranslator.toFhirResource(obs)).thenReturn(labResult);
+		
+		DiagnosticReport result = translator.toFhirResource(fhirDiagnosticReport);
+		
+		Extension extension = result.getExtensionByUrl(REFERRED_OUT_EXTENSION_URL);
+		assertNotNull(extension);
+		assertTrue(((BooleanType) extension.getValue()).booleanValue());
+	}
+	
+	@Test
+	public void givenDiagnosticReport_WhenReferredOutExtensionIsPresent_ShouldTranslateToOpenMrsTypeWithReferredOut() {
+		DiagnosticReport diagnosticReport = new DiagnosticReport();
+		Attachment attachment = new Attachment();
+		attachment.setUrl(REPORT_URL);
+		attachment.setTitle(REPORT_NAME);
+		diagnosticReport.setPresentedForm(singletonList(attachment));
+		diagnosticReport.addExtension(new Extension(REFERRED_OUT_EXTENSION_URL, new BooleanType(true)));
+		FhirDiagnosticReport fhirDiagnosticReport = new FhirDiagnosticReport();
+		fhirDiagnosticReport.setSubject(patient);
+		fhirDiagnosticReport.setIssued(issuedDate);
+		when(diagnosticReportTranslator.toOpenmrsType(diagnosticReport)).thenReturn(fhirDiagnosticReport);
+		Obs obs = new Obs();
+		when(diagnosticReportObsLabResultTranslator.toOpenmrsType(any(LabResult.class))).thenReturn(obs);
+		
+		translator.toOpenmrsType(diagnosticReport);
+		
+		verify(diagnosticReportObsLabResultTranslator).toOpenmrsType(labResultArgumentCaptor.capture());
+		LabResult labResult = labResultArgumentCaptor.getValue();
+		assertEquals(Boolean.TRUE, labResult.getReferredOut());
 	}
 	
 	private Concept newConcept() {

@@ -32,6 +32,7 @@ import static org.mockito.Mockito.when;
 import static org.openmrs.module.fhirExtension.translators.impl.DiagnosticReportObsLabResultTranslatorImpl.LAB_NOTES_CONCEPT;
 import static org.openmrs.module.fhirExtension.translators.impl.DiagnosticReportObsLabResultTranslatorImpl.LAB_REPORT_CONCEPT;
 import static org.openmrs.module.fhirExtension.translators.impl.DiagnosticReportObsLabResultTranslatorImpl.LAB_RESULT_CONCEPT;
+import static org.openmrs.module.fhirExtension.translators.impl.DiagnosticReportObsLabResultTranslatorImpl.REFERRED_OUT_CONCEPT;
 
 @RunWith(MockitoJUnitRunner.class)
 public class DiagnosticReportObsLabResultTranslatorTest {
@@ -157,6 +158,48 @@ public class DiagnosticReportObsLabResultTranslatorTest {
 		assertNull(labResult.getLabReportUrl());
 		assertNull(labResult.getLabReportFileName());
 		assertNull(labResult.getLabReportNotes());
+	}
+	
+	@Test
+	public void givenObs_WhenReferredOutObsIsPresent_ShouldTranslateToReferredOut() {
+		Obs topLevelObs = new Obs();
+		Obs labObs = new Obs();
+		Obs referredOutChildObs = mock(Obs.class);
+		Concept referredOutConcept = newMockConcept(REFERRED_OUT_CONCEPT);
+		when(referredOutChildObs.getConcept()).thenReturn(referredOutConcept);
+		when(referredOutChildObs.getValueBoolean()).thenReturn(Boolean.TRUE);
+		labObs.setGroupMembers(of(childObs(LAB_REPORT_CONCEPT, REPORT_URL), referredOutChildObs).collect(toSet()));
+		topLevelObs.addGroupMember(labObs);
+		
+		LabResult labResult = diagnosticReportObsResultTranslatorHelper.toFhirResource(topLevelObs);
+		
+		assertEquals(REPORT_URL, labResult.getLabReportUrl());
+		assertEquals(Boolean.TRUE, labResult.getReferredOut());
+	}
+	
+	@Test
+	public void givenLabTest_WhenReferredOutIsTrue_ShouldTranslateToObs() {
+		Concept testConcept = new Concept();
+		LabResult labResult = LabResult.builder().labReportUrl(REPORT_URL).labReportFileName(REPORT_NAME)
+		        .referredOut(Boolean.TRUE).concept(testConcept).obsFactory(groupedObsFunction()).build();
+		mockConceptServiceGetConceptByName();
+		
+		Obs obsModel = diagnosticReportObsResultTranslatorHelper.toOpenmrsType(labResult);
+		
+		assertEquals(testConcept, obsModel.getConcept());
+		Set<Obs> obsGroupMembersTopLevel = obsModel.getGroupMembers();
+		assertEquals(1, obsGroupMembersTopLevel.size());
+		
+		Obs obsModelSecondLevel = obsGroupMembersTopLevel.iterator().next();
+		Set<Obs> obsGroupMembersSecondLevel = obsModelSecondLevel.getGroupMembers();
+		assertEquals(3, obsGroupMembersSecondLevel.size());
+		
+		Obs reportObs = fetchObs(obsGroupMembersSecondLevel, "LAB_REPORT");
+		assertEquals(REPORT_URL, reportObs.getValueText());
+		Obs resultObs = fetchObs(obsGroupMembersSecondLevel, "LAB_RESULT");
+		assertEquals(REPORT_NAME, resultObs.getValueText());
+		Obs referredOutObs = fetchObs(obsGroupMembersSecondLevel, "REFERRED_OUT");
+		assertNotNull(referredOutObs);
 	}
 	
 	@Test

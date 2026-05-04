@@ -27,6 +27,8 @@ public class DiagnosticReportObsLabResultTranslatorImpl implements DiagnosticRep
 	
 	public static final String LAB_ABNORMAL = "LAB_ABNORMAL";
 	
+	public static final String REFERRED_OUT_CONCEPT = "REFERRED_OUT";
+	
 	@Autowired
 	private ConceptService conceptService;
 	
@@ -34,7 +36,8 @@ public class DiagnosticReportObsLabResultTranslatorImpl implements DiagnosticRep
 	public LabResult toFhirResource(@Nonnull Obs obs) {
 		return LabResult.builder().labReportUrl(getLabResultChildObs(obs, LAB_REPORT_CONCEPT))
 		        .labReportNotes(getLabResultChildObs(obs, LAB_NOTES_CONCEPT))
-		        .labReportFileName(getLabResultChildObs(obs, LAB_RESULT_CONCEPT)).build();
+		        .labReportFileName(getLabResultChildObs(obs, LAB_RESULT_CONCEPT))
+		        .referredOut(getLabResultChildObs(obs, REFERRED_OUT_CONCEPT)).build();
 	}
 	
 	@Override
@@ -71,6 +74,8 @@ public class DiagnosticReportObsLabResultTranslatorImpl implements DiagnosticRep
         labResult.newValueObs(conceptService.getConceptByName(LAB_RESULT_CONCEPT), labResult.getLabReportFileName())
                 .ifPresent(labResultObs::add);
         labResult.newValueObs(conceptService.getConceptByName(LAB_NOTES_CONCEPT), labResult.getLabReportNotes())
+                .ifPresent(labResultObs::add);
+        labResult.newValueObs(conceptService.getConceptByName(REFERRED_OUT_CONCEPT), labResult.getReferredOut())
                 .ifPresent(labResultObs::add);
 		Map<Concept, Object> labResultValues = labResult.getLabResultValues();
 		if (labResultValues != null) {

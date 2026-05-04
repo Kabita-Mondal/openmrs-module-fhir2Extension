@@ -1,7 +1,9 @@
 package org.openmrs.module.fhirExtension.translators.impl;
 
 import org.hl7.fhir.r4.model.Attachment;
+import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Reference;
 import org.openmrs.Concept;
 import org.openmrs.Obs;
@@ -31,6 +33,8 @@ import static java.util.stream.Stream.of;
 @Component
 public class ObsBasedDiagnosticReportTranslatorImpl implements ObsBasedDiagnosticReportTranslator {
 	
+	public static final String REFERRED_OUT_EXTENSION_URL = "http://fhir.openmrs.org/ext/diagnostic-report/referred-out";
+	
 	@Autowired
 	private DiagnosticReportTranslator diagnosticReportTranslator;
 	
@@ -59,10 +63,13 @@ public class ObsBasedDiagnosticReportTranslatorImpl implements ObsBasedDiagnosti
 	private void updateObsResults(FhirDiagnosticReport fhirDiagnosticReport, DiagnosticReport diagnosticReport) {
 		if (diagnosticReport.hasPresentedForm()) {
 			Attachment labAttachment = diagnosticReport.getPresentedForm().get(0);
+			Extension referredOutExtension = diagnosticReport.getExtensionByUrl(REFERRED_OUT_EXTENSION_URL);
+			Boolean referredOut = referredOutExtension != null ? ((BooleanType) referredOutExtension.getValue()).booleanValue() : null;
 			LabResult labResult = LabResult.builder()
 					.labReportUrl(labAttachment.getUrl())
 					.labReportNotes(diagnosticReport.getConclusion())
 					.labReportFileName(labAttachment.getTitle())
+					.referredOut(referredOut)
 					.concept(fhirDiagnosticReport.getCode())
 					.obsFactory(newObs(fhirDiagnosticReport.getSubject(), fhirDiagnosticReport.getIssued()))
 					.build();
@@ -86,6 +93,10 @@ public class ObsBasedDiagnosticReportTranslatorImpl implements ObsBasedDiagnosti
 				diagnosticReport.addPresentedForm(attachment);
 			}
 			diagnosticReport.setConclusion(labResult.getLabReportNotes());
+			if (labResult.getReferredOut() != null) {
+				diagnosticReport.addExtension(new Extension(REFERRED_OUT_EXTENSION_URL, new BooleanType(labResult
+				        .getReferredOut())));
+			}
 		}
 	}
 	
